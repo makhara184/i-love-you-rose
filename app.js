@@ -19,9 +19,9 @@
   /*  Palettes + word sprites                                            */
   /* ================================================================== */
   const ROSE_STOPS = [
-    [34, 4, 10], [66, 9, 21], [98, 15, 33], [126, 21, 46], [150, 29, 58],
-    [174, 42, 74], [196, 62, 94], [214, 88, 118], [228, 116, 143],
-    [238, 146, 169], [245, 176, 195], [250, 206, 219],
+    [26, 3, 8], [48, 6, 14], [72, 9, 22], [96, 13, 30], [120, 18, 40],
+    [142, 26, 52], [164, 36, 66], [184, 52, 84], [202, 72, 104],
+    [218, 96, 124], [230, 122, 148], [240, 150, 172],
   ];
   const LEAF_STOPS = [
     [20, 32, 18], [34, 54, 30], [52, 80, 44], [76, 108, 60],
@@ -73,6 +73,37 @@
     s = { canvas: sc, w: tw, h: th };
     spriteCache.set(key, s);
     return s;
+  }
+
+  // One dense sheet of "I LOVE YOU" rows per colour. Each petal cell shows a
+  // patch of one sheet, so every petal is made only of the words themselves.
+  const WORD_SHEETS = new Map();
+  function getWordSheet(colorCss) {
+    let c = WORD_SHEETS.get(colorCss);
+    if (c) return c;
+    const tw = 768, th = 768, cols = 3, rows = 18;
+    c = document.createElement("canvas");
+    c.width = tw;
+    c.height = th;
+    const g = c.getContext("2d");
+    const rowH = th / rows;
+    const colW = tw / cols;
+    let fs = Math.floor(rowH * 1.06);
+    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    const wid = g.measureText("I LOVE YOU").width;
+    if (wid > colW * 0.99) fs = Math.floor((fs * colW * 0.99) / wid);
+    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = colorCss;
+    for (let r = 0; r < rows; r++) {
+      const y = (r + 0.5) * rowH;
+      for (let q = 0; q < cols; q++) {
+        g.fillText("I LOVE YOU", (q + 0.5) * colW, y);
+      }
+    }
+    WORD_SHEETS.set(colorCss, c);
+    return c;
   }
 
   /* ================================================================== */
@@ -333,7 +364,9 @@
       for (let iv = 0; iv <= nv; iv++) {
         const v = -1 + (2 * iv) / nv;
         const lx = v * hw;
-        const ly = u * p.L;
+        // rounded top edge (sides a little shorter) plus a soft ruffle
+        const dome = (1 - 0.17 * v * v) * (1 + 0.025 * Math.sin(v * 5 + p.order * 1.7));
+        const ly = u * p.L * dome;
         const lz = p.curl * u * u * p.L + p.cup * v * v * hw * 0.8;
         const k = (iv * (nu + 1) + iu) * 3;
         g[k] = bx + evx * lx + eux * ly + enx * lz;
@@ -403,50 +436,18 @@
     const hit = p.detachable ? [] : null;
     const row = nu + 1;
 
-    // soft silk petal: one smooth screen-space gradient from the dark base to
-    // the bright rounded edge, so the petal is full with no gaps and no facets
-    const iuEnd = Math.min(nu, Math.ceil(reveal * nu));
-    if (iuEnd >= 1) {
-      const ct = Math.cos(tilt), st = Math.sin(tilt);
-      const cth = Math.cos(p.theta), sth = Math.sin(p.theta);
-      // light on the petal's outward face
-      let n0 = rotateVec(ct * cth, -st, ct * sth);
-      const facingN = n0[1] * (camY - 0) + n0[2] * camZ;
-      if (facingN < 0) { n0 = [-n0[0], -n0[1], -n0[2]]; }
-      const lightP = Math.max(0, n0[0] * LX + n0[1] * LY + n0[2] * LZ);
-      const shadeP = 0.5 + 0.5 * lightP;
-      const toneShift = (p.tone - 0.45) * 0.5;
-      const stopCss = (u) => {
-        const t = Math.max(0.02, Math.min(1, 0.14 + 0.6 * u + toneShift)) * (0.55 + 0.56 * shadeP);
-        const tinted = Math.max(0.08, Math.min(1, t * 1.0 + 0.04));
-        let i = Math.round(tinted * lastIdx);
-        if (i < 0) i = 0;
-        if (i > lastIdx) i = lastIdx;
-        return pal.css[i];
-      };
-      const ic = nv >> 1;
-      const bxp = (sx[ic * row] + sx[(ic + (nv % 2)) * row]) * 0.5;
-      const byp = (sy[ic * row] + sy[(ic + (nv % 2)) * row]) * 0.5;
-      const txp = (sx[ic * row + nu] + sx[(ic + (nv % 2)) * row + nu]) * 0.5;
-      const typ = (sy[ic * row + nu] + sy[(ic + (nv % 2)) * row + nu]) * 0.5;
-      const grad = ctx.createLinearGradient(bxp, byp, txp, typ);
-      grad.addColorStop(0, stopCss(0));
-      grad.addColorStop(0.45, stopCss(0.5));
-      grad.addColorStop(1, stopCss(1));
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(sx[0], sy[0]);
-      for (let iu = 1; iu <= iuEnd; iu++) ctx.lineTo(sx[iu], sy[iu]);
-      for (let iv = 1; iv <= nv; iv++) ctx.lineTo(sx[iv * row + iuEnd], sy[iv * row + iuEnd]);
-      for (let iu = iuEnd - 1; iu >= 0; iu--) ctx.lineTo(sx[nv * row + iu], sy[nv * row + iu]);
-      ctx.closePath();
-      ctx.fill();
-    }
-
     // gentle per-petal flutter once the petal is open
     const flutter = p.detach || reduce ? 0 : Math.sin(now * 1.1 + p.order * 1.7) * 0.006;
+
+    // clip the words to the petal outline, so edges stay smooth and clean
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sx[0], sy[0]);
+    for (let iu = 1; iu <= nu; iu++) ctx.lineTo(sx[iu], sy[iu]);
+    for (let iv = 1; iv <= nv; iv++) ctx.lineTo(sx[iv * row + nu], sy[iv * row + nu]);
+    for (let iu = nu - 1; iu >= 0; iu--) ctx.lineTo(sx[nv * row + iu], sy[nv * row + iu]);
+    ctx.closePath();
+    ctx.clip();
 
     for (let iu = 0; iu < nu; iu++) {
       const uC = (iu + 0.5) / nu;
@@ -482,58 +483,35 @@
         light = light < 0 ? 0 : light;
         const shade = 0.42 + 0.58 * light + flutter;
 
-        const colorT = Math.max(0.02, Math.min(1, 0.14 + 0.6 * uC + (p.tone - 0.45) * 0.5));
-        const t = colorT * (0.55 + 0.56 * shade);
-        const tinted = Math.max(0.08, Math.min(1, t * 1.05 + 0.08));
-        let idx = Math.round(tinted * lastIdx);
-        if (idx < 0) idx = 0;
-        if (idx > lastIdx) idx = lastIdx;
-        const spr = getSprite(pal, idx);
-
         const ax = sx[a], ay = sy[a];
         const bx2 = sx[b], by2 = sy[b];
         const dx2 = sx[d], dy2 = sy[d];
         const cx2 = sx[c], cy2 = sy[c];
 
-        let ux = bx2 - ax, uy = by2 - ay;
-        const lenU = Math.hypot(ux, uy);
-        if (lenU < 0.6) continue;
-        ux /= lenU; uy /= lenU;
-        let vx2 = cx2 - ax, vy2 = cy2 - ay;
-        const lenV = Math.hypot(vx2, vy2);
-        if (lenV < 0.4) continue;
-        vx2 /= lenV; vy2 /= lenV;
-        // keep the word upright-ish
-        if (vy2 < 0) { vx2 = -vx2; vy2 = -vy2; }
+        // colour of the petal at this cell: deep wine at the base, bright at the edge
+        const colorT = Math.max(0.02, Math.min(1, 0.14 + 0.62 * uC + (p.tone - 0.45) * 0.5));
+        const tcol = colorT * (0.55 + 0.56 * shade);
+        const tinted = Math.max(0.08, Math.min(1, tcol * 1.04 + 0.06));
+        let idx = Math.round(tinted * lastIdx);
+        if (idx < 0) idx = 0;
+        if (idx > lastIdx) idx = lastIdx;
+        const sheet = getWordSheet(pal.css[idx]);
 
-        let h = Math.min(lenV * 0.86, (lenU * 0.92) / 5.4);
-        let w = h * (spr.w / spr.h);
-        if (w > lenU * 1.08) { w = lenU * 1.08; h = w * (spr.h / spr.w); }
-        if (h < 2.2) continue;
+        // a patch of the I LOVE YOU sheet, fitted to this cell
+        const dux2 = bx2 - ax, duy2 = by2 - ay; // along the petal length
+        const dvx2 = cx2 - ax, dvy2 = cy2 - ay; // across the petal width
+        if (Math.hypot(dux2, duy2) < 0.6 || Math.hypot(dvx2, dvy2) < 0.4) continue;
 
-        const cxs = (ax + bx2 + cx2 + dx2) * 0.25;
-        const cys = (ay + by2 + cy2 + dy2) * 0.25;
-
-        const a11 = (ux * w) / spr.w;
-        const a21 = (uy * w) / spr.w;
-        const a12 = (vx2 * h) / spr.h;
-        const a22 = (vy2 * h) / spr.h;
-        const ex = cxs - (ux * w * 0.5 + vx2 * h * 0.5);
-        const ey = cys - (uy * w * 0.5 + vy2 * h * 0.5);
-
-        // the words as a soft satin sheen on the petal: lighter on dark areas,
-        // darker on the light edges, so I LOVE YOU always shows
-        let widx = idx < lastIdx - 5 ? idx + 5 : idx - 6;
-        if (widx < 0) widx = 0;
-        if (widx > lastIdx) widx = lastIdx;
-        const wspr = getSprite(pal, widx);
-        ctx.setTransform(DPR * a11, DPR * a21, DPR * a12, DPR * a22, DPR * ex, DPR * ey);
-        ctx.globalAlpha = alpha * (0.42 + 0.3 * shade);
-        ctx.drawImage(wspr.canvas, 0, 0);
+        const swt = sheet.width / nv;
+        const sht = sheet.height / nu;
+        ctx.setTransform(DPR * dvx2, DPR * dvy2, DPR * dux2, DPR * duy2, DPR * ax, DPR * ay);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(sheet, iv * swt, iu * sht, swt, sht, 0, 0, 1, 1);
 
         if (hit) hit.push(ax, ay, bx2, by2, dx2, dy2, cx2, cy2);
       }
     }
+    ctx.restore();
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (hit) p._hit = hit;
