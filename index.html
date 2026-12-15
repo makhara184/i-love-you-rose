@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#12030a" />
+    <title>I LOVE YOU — a rose for you</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%B9%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <canvas
+      id="rose"
+      aria-label="A rose made of I LOVE YOU words. Drag to turn it. Tap a petal to let it go."
+    ></canvas>
+
+    <header class="top">
+      <span class="brand">for you</span>
+      <button id="sound" class="pill" type="button" aria-pressed="false">Sound off</button>
+    </header>
+
+    <section id="intro" aria-hidden="false">
+      <p class="kicker">every petal says it for me</p>
+      <h1>I LOVE YOU</h1>
+      <p class="sub">a rose that grows one petal at a time</p>
+    </section>
+
+    <div id="finale" class="gone" aria-hidden="true">
+      <p class="kick">every petal is gone</p>
+      <h2>The love is still here.</h2>
+      <p class="line">And I would grow it all again, just to hand it to you.</p>
+    </div>
+
+    <footer class="bottom">
+      <p id="toast" aria-live="polite"></p>
+      <p class="hint">drag to turn the rose · tap a petal to let it go</p>
+      <button id="regrow" class="pill" type="button">Replant the rose</button>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
