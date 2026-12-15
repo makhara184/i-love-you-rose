@@ -19,9 +19,9 @@
   /*  Palettes + word sprites                                            */
   /* ================================================================== */
   const ROSE_STOPS = [
-    [36, 4, 11], [70, 10, 24], [104, 16, 36], [132, 24, 50], [158, 36, 64],
-    [184, 56, 86], [206, 86, 114], [224, 122, 148], [238, 162, 182],
-    [247, 200, 214], [252, 228, 236], [254, 244, 248],
+    [34, 4, 10], [66, 9, 21], [98, 15, 33], [126, 21, 46], [150, 29, 58],
+    [174, 42, 74], [196, 62, 94], [214, 88, 118], [228, 116, 143],
+    [238, 146, 169], [245, 176, 195], [250, 206, 219],
   ];
   const LEAF_STOPS = [
     [20, 32, 18], [34, 54, 30], [52, 80, 44], [76, 108, 60],
@@ -131,26 +131,50 @@
   /*  The rose: layers of petals, every petal woven from I LOVE YOU      */
   /* ================================================================== */
   const LAYERS = [
-    { n: 4, tilt: 0.22, r0: 0.05, h0: 0.42, L: 0.8, W: 0.4, curl: -0.5, cup: 0.55, tone: 0.36, nu: 5, nv: 5 },
-    { n: 5, tilt: 0.42, r0: 0.09, h0: 0.36, L: 0.98, W: 0.52, curl: -0.3, cup: 0.55, tone: 0.44, nu: 5, nv: 6 },
-    { n: 6, tilt: 0.64, r0: 0.13, h0: 0.28, L: 1.14, W: 0.6, curl: -0.12, cup: 0.55, tone: 0.52, nu: 5, nv: 6 },
-    { n: 7, tilt: 0.9, r0: 0.17, h0: 0.18, L: 1.28, W: 0.66, curl: 0.08, cup: 0.55, tone: 0.6, nu: 5, nv: 6 },
-    { n: 8, tilt: 1.2, r0: 0.2, h0: 0.07, L: 1.38, W: 0.7, curl: 0.28, cup: 0.5, tone: 0.68, nu: 5, nv: 6 },
+    { n: 3, tilt: 0.08, r0: 0.03, h0: 0.44, L: 0.66, W: 0.36, curl: -0.85, cup: 0.95, tone: 0.32, nu: 7, nv: 5 },
+    { n: 4, tilt: 0.24, r0: 0.06, h0: 0.40, L: 0.84, W: 0.48, curl: -0.55, cup: 0.85, tone: 0.40, nu: 7, nv: 5 },
+    { n: 5, tilt: 0.44, r0: 0.10, h0: 0.34, L: 1.00, W: 0.58, curl: -0.25, cup: 0.80, tone: 0.48, nu: 8, nv: 6 },
+    { n: 6, tilt: 0.66, r0: 0.14, h0: 0.26, L: 1.12, W: 0.68, curl: 0.02, cup: 0.74, tone: 0.56, nu: 8, nv: 6 },
+    { n: 7, tilt: 0.90, r0: 0.17, h0: 0.17, L: 1.24, W: 0.78, curl: 0.28, cup: 0.66, tone: 0.64, nu: 9, nv: 6 },
+    { n: 8, tilt: 1.16, r0: 0.20, h0: 0.08, L: 1.34, W: 0.86, curl: 0.48, cup: 0.58, tone: 0.72, nu: 9, nv: 6 },
   ];
 
+  // One unique line for every petal (33 petals): personal notes, shayari,
+  // tiny poems and quotes. No line repeats.
   const PETAL_MESSAGES = [
     ["since 28 Nov 2026", "Since 28 November 2026, every day has been brighter."],
     ["maroon", "Your favourite colour is maroon. Mine is you."],
     ["chocolate · mint", "Chocolate, sometimes mint. I remember the little things."],
-    ["my favourite", "I never had favourites. Now yours are mine."],
     ["mom said yes", "You talked to your mom. She said yes, and she liked me."],
     ["10 · 16 January", "The 10th is mine. The 16th is yours."],
     ["one sky", "Six days apart, under one quiet sky."],
     ["first light", "First light — the song I made for you."],
-    ["you, always", "You are my favourite person, every single day."],
     ["every 16th", "Every year, the 16th is yours, and I will be there."],
     ["home", "Home is wherever you are."],
+    ["tum ho", "Tum ho, to sab kuch hai. Tum na ho, to kuch bhi nahi."],
+    ["teri aankhein", "Teri aankhon mein doob kar, har din ek naya savera hai."],
+    ["chaand", "Chaand ko dekhna chhod diya, jab se tumhein dekha hai."],
+    ["ek tum", "Hazaaron mein ek tum. Aur mere liye, bas tum."],
+    ["dhadkan", "Tum meri dhadkan ka woh hissa ho, jo har pal tumhara naam leta hai."],
+    ["mohabbat", "Mohabbat sirf lafz nahi, tum ho — meri har subah, meri har raat."],
+    ["tera naam", "Tera naam likha, tera naam likha, phir dil ne kaha — yehi meri dua hai."],
+    ["noor", "Tum meri zindagi ka noor ho, meri sabse pyaari aadat."],
+    ["qissa", "Hum dono ki kahani, do dilon ka sabse khoobsurat qissa hai."],
+    ["saath", "Har haal mein saath, har mod par tum — yehi meri chahat hai."],
+    ["muskurahat", "Tumhari muskurahat meri sabse pasandida aadat ban gayi hai."],
+    ["har subah", "Har subah tumhara khayal, har raat tumhari yaad. Isi mein guzar jaati hai meri saari zindagi aabaad."],
+    ["rumi", "\"Lovers don't finally meet somewhere. They're in each other all along.\" — Rumi"],
+    ["for what I am", "I love you not only for what you are, but for what I am when I am with you."],
+    ["saath chalein", "Saath chalein hum, subah se shaam, tum ho to poora har ek kaam."],
+    ["tumhari hansi", "Tumhari hansi meri sabse pasandida aawaaz hai."],
+    ["mera dil", "Mera dil tumhare paas hai. Sambhal ke rakhna, yeh sirf tumhara hai."],
+    ["hamesha", "Hamesha ke liye, aur uske baad bhi — sirf tum."],
+    ["baarish", "Baarish ki boondein aur tumhari yaad — dono ek jaisi pyaari."],
+    ["nazar", "Tumpe nazar na lage, meri jaan — isliye har dua mein tum hote ho."],
+    ["meri dua", "Meri har dua mein ek hi naam: tum salamat raho, har subah, har shaam."],
     ["I LOVE YOU", "I LOVE YOU. I will keep saying it."],
+    ["tera haath", "Tera haath thaam kar chala karoon, to har raah manzil lagti hai."],
+    ["sabse pyaari", "Tum duniya ki sabse pyaari ladki ho. Aur main sabse lucky."],
   ];
 
   const GROW_START = 0.35;
@@ -304,7 +328,7 @@
 
     for (let iu = 0; iu <= nu; iu++) {
       const u = iu / nu;
-      const shape = 0.2 + 0.8 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.62);
+      const shape = 0.16 * Math.max(0, 1 - u) + 0.9 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.62);
       const hw = p.W * shape;
       for (let iv = 0; iv <= nv; iv++) {
         const v = -1 + (2 * iv) / nv;
@@ -379,6 +403,48 @@
     const hit = p.detachable ? [] : null;
     const row = nu + 1;
 
+    // soft silk petal: one smooth screen-space gradient from the dark base to
+    // the bright rounded edge, so the petal is full with no gaps and no facets
+    const iuEnd = Math.min(nu, Math.ceil(reveal * nu));
+    if (iuEnd >= 1) {
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const cth = Math.cos(p.theta), sth = Math.sin(p.theta);
+      // light on the petal's outward face
+      let n0 = rotateVec(ct * cth, -st, ct * sth);
+      const facingN = n0[1] * (camY - 0) + n0[2] * camZ;
+      if (facingN < 0) { n0 = [-n0[0], -n0[1], -n0[2]]; }
+      const lightP = Math.max(0, n0[0] * LX + n0[1] * LY + n0[2] * LZ);
+      const shadeP = 0.5 + 0.5 * lightP;
+      const toneShift = (p.tone - 0.45) * 0.5;
+      const stopCss = (u) => {
+        const t = Math.max(0.02, Math.min(1, 0.14 + 0.6 * u + toneShift)) * (0.55 + 0.56 * shadeP);
+        const tinted = Math.max(0.08, Math.min(1, t * 1.0 + 0.04));
+        let i = Math.round(tinted * lastIdx);
+        if (i < 0) i = 0;
+        if (i > lastIdx) i = lastIdx;
+        return pal.css[i];
+      };
+      const ic = nv >> 1;
+      const bxp = (sx[ic * row] + sx[(ic + (nv % 2)) * row]) * 0.5;
+      const byp = (sy[ic * row] + sy[(ic + (nv % 2)) * row]) * 0.5;
+      const txp = (sx[ic * row + nu] + sx[(ic + (nv % 2)) * row + nu]) * 0.5;
+      const typ = (sy[ic * row + nu] + sy[(ic + (nv % 2)) * row + nu]) * 0.5;
+      const grad = ctx.createLinearGradient(bxp, byp, txp, typ);
+      grad.addColorStop(0, stopCss(0));
+      grad.addColorStop(0.45, stopCss(0.5));
+      grad.addColorStop(1, stopCss(1));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(sx[0], sy[0]);
+      for (let iu = 1; iu <= iuEnd; iu++) ctx.lineTo(sx[iu], sy[iu]);
+      for (let iv = 1; iv <= nv; iv++) ctx.lineTo(sx[iv * row + iuEnd], sy[iv * row + iuEnd]);
+      for (let iu = iuEnd - 1; iu >= 0; iu--) ctx.lineTo(sx[nv * row + iu], sy[nv * row + iu]);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // gentle per-petal flutter once the petal is open
     const flutter = p.detach || reduce ? 0 : Math.sin(now * 1.1 + p.order * 1.7) * 0.006;
 
@@ -416,7 +482,7 @@
         light = light < 0 ? 0 : light;
         const shade = 0.42 + 0.58 * light + flutter;
 
-        const colorT = Math.max(0.02, Math.min(1, 0.17 + 0.62 * uC + (p.tone - 0.45) * 0.55));
+        const colorT = Math.max(0.02, Math.min(1, 0.14 + 0.6 * uC + (p.tone - 0.45) * 0.5));
         const t = colorT * (0.55 + 0.56 * shade);
         const tinted = Math.max(0.08, Math.min(1, t * 1.05 + 0.08));
         let idx = Math.round(tinted * lastIdx);
@@ -455,9 +521,15 @@
         const ex = cxs - (ux * w * 0.5 + vx2 * h * 0.5);
         const ey = cys - (uy * w * 0.5 + vy2 * h * 0.5);
 
+        // the words as a soft satin sheen on the petal: lighter on dark areas,
+        // darker on the light edges, so I LOVE YOU always shows
+        let widx = idx < lastIdx - 5 ? idx + 5 : idx - 6;
+        if (widx < 0) widx = 0;
+        if (widx > lastIdx) widx = lastIdx;
+        const wspr = getSprite(pal, widx);
         ctx.setTransform(DPR * a11, DPR * a21, DPR * a12, DPR * a22, DPR * ex, DPR * ey);
-        ctx.globalAlpha = alpha * (0.8 + 0.2 * shade);
-        ctx.drawImage(spr.canvas, 0, 0);
+        ctx.globalAlpha = alpha * (0.42 + 0.3 * shade);
+        ctx.drawImage(wspr.canvas, 0, 0);
 
         if (hit) hit.push(ax, ay, bx2, by2, dx2, dy2, cx2, cy2);
       }
@@ -973,12 +1045,14 @@
     // leaves: draw before the petals (they sit on the stem below the bloom)
     for (const lf of leaves) drawPetal(lf, now);
 
-    // petals sorted far -> near
+    // petals sorted far -> near, by the depth of each petal's middle
     const sorted = petals.filter((p) => !p.dead);
     for (const p of sorted) {
-      // quick depth precomputation for sorting
+      const c = Math.cos(p.theta), s = Math.sin(p.theta);
+      const ct = Math.cos(p.tilt), st = Math.sin(p.tilt);
       const b = baseOf(p);
-      p._depth = project(b[0], b[1], b[2])[2];
+      const mid = 0.55 * p.L;
+      p._depth = project(b[0] + st * c * mid, b[1] + ct * mid, b[2] + st * s * mid)[2];
       if (p.detach) p._depth -= 0.6; // let unpeeled petals float in front
     }
     sorted.sort((a, b) => b._depth - a._depth);
