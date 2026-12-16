@@ -1,11 +1,7 @@
 (() => {
   "use strict";
 
-  /* ================================================================== */
-  /*  Elements                                                           */
-  /* ================================================================== */
-  const canvas = document.getElementById("rose");
-  const ctx = canvas.getContext("2d");
+  const oldCanvas = document.getElementById("rose");
   const intro = document.getElementById("intro");
   const finale = document.getElementById("finale");
   const toast = document.getElementById("toast");
@@ -14,161 +10,35 @@
   const reduce =
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
     /[?&]static=1/.test(location.search);
+  const THREE = window.THREE;
 
   /* ================================================================== */
-  /*  Palettes + word sprites                                            */
+  /*  Palette (deep wine -> soft pink)                                   */
   /* ================================================================== */
   const ROSE_STOPS = [
-    [26, 3, 8], [48, 6, 14], [72, 9, 22], [96, 13, 30], [120, 18, 40],
-    [142, 26, 52], [164, 36, 66], [184, 52, 84], [202, 72, 104],
-    [218, 96, 124], [230, 122, 148], [240, 150, 172],
+    [46, 5, 15], [74, 9, 24], [102, 14, 34], [130, 20, 46],
+    [156, 30, 60], [180, 46, 78], [202, 68, 98], [220, 94, 122],
+    [236, 126, 152],
   ];
   const LEAF_STOPS = [
-    [20, 32, 18], [34, 54, 30], [52, 80, 44], [76, 108, 60],
-    [104, 136, 82], [136, 164, 110], [170, 194, 140],
+    [28, 46, 24], [44, 70, 36], [64, 98, 52], [92, 128, 74], [130, 164, 106],
   ];
 
-  function makePalette(stops, n) {
-    const css = [];
-    const rgb = [];
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const seg = t * (stops.length - 1);
-      const s = Math.min(stops.length - 2, Math.floor(seg));
-      const f = seg - s;
-      const r = Math.round(stops[s][0] + (stops[s + 1][0] - stops[s][0]) * f);
-      const g = Math.round(stops[s][1] + (stops[s + 1][1] - stops[s][1]) * f);
-      const b = Math.round(stops[s][2] + (stops[s + 1][2] - stops[s][2]) * f);
-      rgb.push([r, g, b]);
-      css.push(`rgb(${r},${g},${b})`);
-    }
-    return { css, rgb, n };
+  function sampleStops(stops, t) {
+    t = Math.max(0, Math.min(1, t));
+    const seg = t * (stops.length - 1);
+    const s = Math.min(stops.length - 2, Math.floor(seg));
+    const f = seg - s;
+    return [
+      stops[s][0] + (stops[s + 1][0] - stops[s][0]) * f,
+      stops[s][1] + (stops[s + 1][1] - stops[s][1]) * f,
+      stops[s][2] + (stops[s + 1][2] - stops[s][2]) * f,
+    ];
   }
-
-  const ROSE_PAL = makePalette(ROSE_STOPS, 30);
-  const LEAF_PAL = makePalette(LEAF_STOPS, 14);
-
-  const SPRITE_FONT = 16;
-  const spriteCache = new Map();
-
-  function getSprite(pal, idx) {
-    const key = pal.n + ":" + idx;
-    let s = spriteCache.get(key);
-    if (s) return s;
-    const probe = document.createElement("canvas").getContext("2d");
-    probe.font = `700 ${SPRITE_FONT}px "Segoe UI", system-ui, sans-serif`;
-    const tw = Math.ceil(probe.measureText("I LOVE YOU").width) + 4;
-    const th = Math.ceil(SPRITE_FONT * 1.5);
-    const dpr = 2;
-    const sc = document.createElement("canvas");
-    sc.width = tw * dpr;
-    sc.height = th * dpr;
-    const g = sc.getContext("2d");
-    g.scale(dpr, dpr);
-    g.font = `700 ${SPRITE_FONT}px "Segoe UI", system-ui, sans-serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillStyle = pal.css[idx];
-    g.fillText("I LOVE YOU", tw / 2, th / 2 + 0.5);
-    s = { canvas: sc, w: tw, h: th };
-    spriteCache.set(key, s);
-    return s;
+  function stopsToLinear(stops, t) {
+    const c = sampleStops(stops, t);
+    return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear();
   }
-
-  // One dense sheet of "I LOVE YOU" rows per colour. Each petal cell shows a
-  // patch of one sheet, so every petal is made only of the words themselves.
-  const WORD_SHEETS = new Map();
-  function getWordSheet(colorCss) {
-    let c = WORD_SHEETS.get(colorCss);
-    if (c) return c;
-    const tw = 768, th = 768, cols = 3, rows = 18;
-    c = document.createElement("canvas");
-    c.width = tw;
-    c.height = th;
-    const g = c.getContext("2d");
-    const rowH = th / rows;
-    const colW = tw / cols;
-    let fs = Math.floor(rowH * 1.06);
-    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
-    const wid = g.measureText("I LOVE YOU").width;
-    if (wid > colW * 0.99) fs = Math.floor((fs * colW * 0.99) / wid);
-    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillStyle = colorCss;
-    for (let r = 0; r < rows; r++) {
-      const y = (r + 0.5) * rowH;
-      for (let q = 0; q < cols; q++) {
-        g.fillText("I LOVE YOU", (q + 0.5) * colW, y);
-      }
-    }
-    WORD_SHEETS.set(colorCss, c);
-    return c;
-  }
-
-  /* ================================================================== */
-  /*  View / camera                                                      */
-  /* ================================================================== */
-  let W = 0, H = 0, DPR = 1;
-  let cx = 0, cy = 0, f = 1000;
-  const camY = 0.5;
-  const camZ = 6.6;
-  let yaw = 0.55;
-  let pitch = 0.42;
-  let yawVel = 0;
-  let cosY = 1, sinY = 0, cosP = 1, sinP = 0;
-
-  function updateTrig() {
-    cosY = Math.cos(yaw);
-    sinY = Math.sin(yaw);
-    cosP = Math.cos(pitch);
-    sinP = Math.sin(pitch);
-  }
-
-  function resize() {
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = window.innerWidth;
-    H = window.innerHeight;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width = W + "px";
-    canvas.style.height = H + "px";
-    cx = W / 2;
-    cy = H * (W < 700 ? 0.43 : 0.45);
-    f = Math.min(H * 1.28, W * 1.95);
-  }
-
-  // project world point -> screen; returns [sx, sy, depth]
-  function project(x, y, z) {
-    const x1 = x * cosY + z * sinY;
-    const z1 = -x * sinY + z * cosY;
-    const y2 = y * cosP - z1 * sinP;
-    const z2 = y * sinP + z1 * cosP;
-    let depth = camZ - z2;
-    if (depth < 0.5) depth = 0.5;
-    const sc = f / depth;
-    return [cx + x1 * sc, cy - (y2 - camY) * sc, depth];
-  }
-
-  function rotateVec(x, y, z) {
-    const x1 = x * cosY + z * sinY;
-    const z1 = -x * sinY + z * cosY;
-    const y2 = y * cosP - z1 * sinP;
-    const z2 = y * sinP + z1 * cosP;
-    return [x1, y2, z2];
-  }
-
-  /* ================================================================== */
-  /*  The rose: layers of petals, every petal woven from I LOVE YOU      */
-  /* ================================================================== */
-  const LAYERS = [
-    { n: 3, tilt: 0.08, r0: 0.03, h0: 0.44, L: 0.66, W: 0.36, curl: -0.85, cup: 0.95, tone: 0.32, nu: 7, nv: 5 },
-    { n: 4, tilt: 0.24, r0: 0.06, h0: 0.40, L: 0.84, W: 0.48, curl: -0.55, cup: 0.85, tone: 0.40, nu: 7, nv: 5 },
-    { n: 5, tilt: 0.44, r0: 0.10, h0: 0.34, L: 1.00, W: 0.58, curl: -0.25, cup: 0.80, tone: 0.48, nu: 8, nv: 6 },
-    { n: 6, tilt: 0.66, r0: 0.14, h0: 0.26, L: 1.12, W: 0.68, curl: 0.02, cup: 0.74, tone: 0.56, nu: 8, nv: 6 },
-    { n: 7, tilt: 0.90, r0: 0.17, h0: 0.17, L: 1.24, W: 0.78, curl: 0.28, cup: 0.66, tone: 0.64, nu: 9, nv: 6 },
-    { n: 8, tilt: 1.16, r0: 0.20, h0: 0.08, L: 1.34, W: 0.86, curl: 0.48, cup: 0.58, tone: 0.72, nu: 9, nv: 6 },
-  ];
 
   // One unique line for every petal (33 petals): personal notes, shayari,
   // tiny poems and quotes. No line repeats.
@@ -208,563 +78,310 @@
     ["sabse pyaari", "Tum duniya ki sabse pyaari ladki ho. Aur main sabse lucky."],
   ];
 
-  const GROW_START = 0.35;
-  const GROW_STEP = 0.088;
-  const REVEAL_TIME = 0.42;
-  const OPEN_TIME = 0.78;
-
-  let petals = [];
-  let leaves = [];
-  let streams = [];
-  let bursts = [];
-  let embers = [];
-  let t0 = 0;
-  let finaleShown = false;
-  let swapTimer = 0;
-
-  function baseOf(p) {
-    const c = Math.cos(p.theta), s = Math.sin(p.theta);
-    return [p.bx + p.r0 * c, p.by + p.h0, p.bz + p.r0 * s];
+  if (!THREE) {
+    showToast("This rose needs WebGL.");
+    return;
   }
 
-  function createPetal(spec, order) {
-    const count = (spec.nu + 1) * (spec.nv + 1);
+  /* ================================================================== */
+  /*  Renderer, scene, camera                                            */
+  /* ================================================================== */
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  } catch (err) {
+    showToast("This rose needs WebGL.");
+    return;
+  }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.domElement.id = "rose";
+  renderer.domElement.setAttribute(
+    "aria-label",
+    "A rose made of I LOVE YOU words. Drag to turn it. Tap a petal to let it go."
+  );
+  oldCanvas.parentNode.replaceChild(renderer.domElement, oldCanvas);
+  const canvas = renderer.domElement;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
+
+  const hemi = new THREE.HemisphereLight(0xffdfe8, 0x1c040e, 0.5);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff2f5, 1.95);
+  key.position.set(3.2, 4.6, 4.2);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xff5c88, 0.7);
+  rim.position.set(-4.2, 1.4, -2.6);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffc9d6, 0.26);
+  fill.position.set(-1.8, 2.4, 5.2);
+  scene.add(fill);
+
+  /* ================================================================== */
+  /*  The word texture: dense rows of I LOVE YOU                         */
+  /* ================================================================== */
+  function makeWordTile(colorCss) {
+    // 3 words across the petal width, 6 rows per tile: dense, wall-to-wall words
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 384;
+    const g = c.getContext("2d");
+    const cols = 3, rows = 6;
+    const colW = c.width / cols, rowH = c.height / rows;
+    let fs = Math.floor(rowH * 0.95);
+    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    const wid = g.measureText("I LOVE YOU").width;
+    if (wid > colW * 0.98) fs = Math.floor((fs * colW * 0.98) / wid);
+    g.font = `800 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = colorCss || "#ffffff";
+    for (let r = 0; r < rows; r++) {
+      for (let q = 0; q < cols; q++) {
+        g.fillText("I LOVE YOU", (q + 0.5) * colW, (r + 0.5) * rowH + 2);
+      }
+    }
+    return c;
+  }
+
+  function canvasTexture(c) {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.needsUpdate = true;
+    return t;
+  }
+
+  const wordTex = canvasTexture(makeWordTile("#ffffff"));
+
+  /* ================================================================== */
+  /*  Rose head: Nylander rose surface, shown only as I LOVE YOU words   */
+  /* ================================================================== */
+  const TH_LO = -2 * Math.PI;
+  const TH_HI = 15 * Math.PI;
+  const NX = 28;
+  const NT = 720;
+  const SCALE = 1.08;
+  const HEAD_Y = 0.42;
+  const PETAL_ARC = (2 * Math.PI) / 3.6; // one petal width in theta
+
+  function rosePoint(x, th) {
+    const phi = (Math.PI / 2) * Math.exp(-th / (8 * Math.PI));
+    let m = (3.6 * th) % (2 * Math.PI);
+    if (m < 0) m += 2 * Math.PI;
+    const X = 1 - 0.5 * Math.pow(1.25 * Math.pow(1 - m / Math.PI, 2) - 0.25, 2);
+    const y = 1.95653 * x * x * Math.pow(1.27689 * x - 1, 2) * Math.sin(phi);
+    const r = X * (x * Math.sin(phi) + y * Math.cos(phi));
     return {
-      theta: spec.theta,
-      tilt: spec.tilt,
-      r0: spec.r0,
-      h0: spec.h0,
-      L: spec.L,
-      W: spec.W,
-      curl: spec.curl,
-      cup: spec.cup,
-      tone: spec.tone,
-      nu: spec.nu,
-      nv: spec.nv,
-      bx: spec.bx || 0,
-      by: spec.by || 0,
-      bz: spec.bz || 0,
-      pal: spec.pal,
-      detachable: !!spec.detachable,
-      message: spec.message || null,
-      messageLong: spec.messageLong || null,
-      growAt: spec.growAt,
-      order: order,
-      streamed: false,
-      _g: new Float64Array(count * 3),
-      _sx: new Float64Array(count),
-      _sy: new Float64Array(count),
-      _depth: 0,
-      _screen: { x: 0, y: 0 },
-      _hit: null,
-      detach: null,
-      dead: false,
+      x: r * Math.sin(th) * SCALE,
+      y: (X * (x * Math.cos(phi) - y * Math.sin(phi))) * SCALE + HEAD_Y,
+      z: r * Math.cos(th) * SCALE,
+      r: r,
     };
   }
 
-  function createRose() {
-    petals = [];
-    leaves = [];
-    let order = 0;
-    for (let li = 0; li < LAYERS.length; li++) {
-      const layer = LAYERS[li];
-      const offset = li * 1.13 + 0.3;
-      for (let k = 0; k < layer.n; k++) {
-        const theta = offset + (k / layer.n) * Math.PI * 2 + (Math.random() - 0.5) * 0.09;
-        petals.push(
-          createPetal(
-            {
-              theta: theta,
-              tilt: layer.tilt,
-              r0: layer.r0,
-              h0: layer.h0,
-              L: layer.L * (0.95 + Math.random() * 0.1),
-              W: layer.W,
-              curl: layer.curl,
-              cup: layer.cup,
-              tone: layer.tone,
-              nu: layer.nu,
-              nv: layer.nv,
-              pal: ROSE_PAL,
-              detachable: true,
-              message: PETAL_MESSAGES[order % PETAL_MESSAGES.length][0],
-              messageLong: PETAL_MESSAGES[order % PETAL_MESSAGES.length][1],
-              growAt: GROW_START + order * GROW_STEP,
-            },
-            order
-          )
-        );
-        order++;
+  const growUniform = { value: 99 };
+
+  function buildHeadGeometry() {
+    const pos = [], uv = [], col = [], idx = [];
+    const map = new Int32Array((NX + 1) * (NT + 1)).fill(-1);
+    for (let i = 0; i <= NX; i++) {
+      const x = i / NX;
+      for (let j = 0; j <= NT; j++) {
+        const th = TH_LO + (TH_HI - TH_LO) * (j / NT);
+        const p = rosePoint(x, th);
+        if (p.r <= 0.0004) continue;
+        map[i * (NT + 1) + j] = pos.length / 3;
+        pos.push(p.x, p.y, p.z);
+        uv.push(-th / PETAL_ARC, x * 1.577);
+        // deep wine at the heart, soft pink on the outer rims
+        const rr = Math.min(1, p.r / 1.02);
+        let t = 0.03 + 0.66 * Math.pow(x, 1.2) + 0.2 * rr;
+        const c = stopsToLinear(ROSE_STOPS, Math.max(0, Math.min(0.86, t)));
+        col.push(c.r, c.g, c.b);
       }
     }
+    for (let i = 0; i < NX; i++) {
+      for (let j = 0; j < NT; j++) {
+        const a = map[i * (NT + 1) + j];
+        const b = map[(i + 1) * (NT + 1) + j];
+        const c = map[i * (NT + 1) + j + 1];
+        const d = map[(i + 1) * (NT + 1) + j + 1];
+        if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+        idx.push(a, b, c, c, b, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
 
-    // two leaves on the stem
-    const leafSpecs = [
-      { theta: -0.5, by: -0.9, tilt: 1.02, L: 1.0, W: 0.32, curl: 0.22, cup: 0.5, tone: 0.55, growAt: 0.08 },
-      { theta: 2.35, by: -1.5, tilt: 1.12, L: 0.9, W: 0.29, curl: 0.22, cup: 0.5, tone: 0.48, growAt: 0.16 },
-    ];
-    for (const ls of leafSpecs) {
-      leaves.push(
-        createPetal(
-          {
-            theta: ls.theta,
-            tilt: ls.tilt,
-            r0: 0.03,
-            h0: 0,
-            L: ls.L,
-            W: ls.W,
-            curl: ls.curl,
-            cup: ls.cup,
-            tone: ls.tone,
-            nu: 4,
-            nv: 4,
-            bx: 0,
-            by: ls.by,
-            bz: 0,
-            pal: LEAF_PAL,
-            detachable: false,
-            message: null,
-            growAt: ls.growAt,
-          },
-          -1
-        )
+  const headMat = new THREE.MeshStandardMaterial({
+    map: wordTex,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    roughness: 0.58,
+    metalness: 0.04,
+  });
+  headMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrow = growUniform;
+    shader.fragmentShader =
+      "uniform float uGrow;\n" +
+      shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        "#include <clipping_planes_fragment>\n  if (vUv.x < uGrow) discard;"
       );
-    }
+  };
 
-    streams = [];
-    bursts = [];
-    finaleShown = false;
-    finale.classList.add("gone");
-    finale.setAttribute("aria-hidden", "true");
-    clearToast();
-    t0 = performance.now() / 1000;
-    buildEmbers();
+  const flower = new THREE.Group(); // rose + stem + leaves, tilted and turned
+  const pivot = new THREE.Group();
+  pivot.add(flower);
+  scene.add(pivot);
+
+  const head = new THREE.Mesh(buildHeadGeometry(), headMat);
+  flower.add(head);
+
+  /* ---- stem -------------------------------------------------------- */
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.2, -0.05),
+    new THREE.Vector3(0.03, -0.3, -0.02),
+    new THREE.Vector3(-0.05, -0.95, 0.0),
+    new THREE.Vector3(0.05, -1.7, 0.0),
+    new THREE.Vector3(0.0, -2.5, 0),
+  ]);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x12200f, roughness: 0.9, metalness: 0.02 });
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 48, 0.042, 10, false), stemMat);
+  flower.add(stem);
+
+  /* ================================================================== */
+  /*  Petal message anchors (33) + unpeeled word petals                  */
+  /* ================================================================== */
+  const ANCHORS = [];
+  for (let k = 0; k < PETAL_MESSAGES.length; k++) {
+    const th = TH_LO + 1.2 + (k + 0.5) * ((TH_HI - TH_LO - 1.6) / PETAL_MESSAGES.length);
+    const p = rosePoint(0.74, th);
+    ANCHORS.push({ pos: new THREE.Vector3(p.x, p.y, p.z), used: false });
   }
 
-  /* ---- petal mesh in world space ---------------------------------- */
-  function buildGrid(p, tilt) {
-    const nu = p.nu, nv = p.nv, g = p._g;
-    const cθ = Math.cos(p.theta), sθ = Math.sin(p.theta);
-    const ct = Math.cos(tilt), st = Math.sin(tilt);
+  const fx = [];
+  const petalTiles = new Map();
+  function petalTile(css) {
+    let t = petalTiles.get(css);
+    if (!t) {
+      t = canvasTexture(makeWordTile(css));
+      t.repeat.set(1, 1.5);
+      petalTiles.set(css, t);
+    }
+    return t;
+  }
+  const petalGeo = new THREE.PlaneGeometry(0.62, 0.5, 6, 4);
+  (() => {
+    const p = petalGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      p.setZ(i, -0.5 * x * x - 0.35 * y * y);
+    }
+    petalGeo.computeVertexNormals();
+  })();
 
-    // local frame: eu along the petal length, ev across it, en its normal
-    let eux = st * cθ, euy = ct, euz = st * sθ;
-    let evx = -sθ, evy = 0, evz = cθ;
-    let enx = euy * evz - euz * evy;
-    let eny = euz * evx - eux * evz;
-    let enz = eux * evy - euy * evx;
+  function spawnPetalFx(anchor, colorT) {
+    const c = sampleStops(ROSE_STOPS, colorT);
+    const css = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+    const mat = new THREE.MeshStandardMaterial({
+      map: petalTile(css),
+      alphaTest: 0.42,
+      transparent: true,
+      opacity: 1,
+      side: THREE.DoubleSide,
+      color: 0xffffff,
+      roughness: 0.6,
+      emissive: stopsToLinear(ROSE_STOPS, colorT * 0.6),
+      emissiveIntensity: 0.35,
+    });
+    const m = new THREE.Mesh(petalGeo, mat);
+    m.position.copy(anchor.pos);
+    const dir = new THREE.Vector3(anchor.pos.x, 0, anchor.pos.z);
+    if (dir.length() < 0.05) dir.set(1, 0, 0);
+    dir.normalize();
+    flower.add(m);
+    fx.push({
+      mesh: m,
+      vel: new THREE.Vector3(
+        dir.x * (0.55 + Math.random() * 0.3) + (Math.random() - 0.5) * 0.25,
+        0.62 + Math.random() * 0.3,
+        dir.z * (0.55 + Math.random() * 0.3) + (Math.random() - 0.5) * 0.25
+      ),
+      spin: new THREE.Vector3((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.8, (Math.random() - 0.5) * 2.4),
+      age: 0,
+      life: 2.1,
+    });
+  }
 
-    const b = baseOf(p);
-    const bx = b[0], by = b[1], bz = b[2];
-
-    for (let iu = 0; iu <= nu; iu++) {
-      const u = iu / nu;
-      const shape = 0.16 * Math.max(0, 1 - u) + 0.9 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.62);
-      const hw = p.W * shape;
-      for (let iv = 0; iv <= nv; iv++) {
-        const v = -1 + (2 * iv) / nv;
-        const lx = v * hw;
-        // rounded top edge (sides a little shorter) plus a soft ruffle
-        const dome = (1 - 0.17 * v * v) * (1 + 0.025 * Math.sin(v * 5 + p.order * 1.7));
-        const ly = u * p.L * dome;
-        const lz = p.curl * u * u * p.L + p.cup * v * v * hw * 0.8;
-        const k = (iv * (nu + 1) + iu) * 3;
-        g[k] = bx + evx * lx + eux * ly + enx * lz;
-        g[k + 1] = by + evy * lx + euy * ly + eny * lz;
-        g[k + 2] = bz + evz * lx + euz * ly + enz * lz;
+  function updateFx(dt) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i];
+      f.age += dt;
+      if (f.age >= f.life) {
+        flower.remove(f.mesh);
+        f.mesh.material.dispose();
+        fx.splice(i, 1);
+        continue;
       }
+      f.vel.y -= 0.3 * dt;
+      f.vel.multiplyScalar(Math.pow(0.985, dt * 60));
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.mesh.rotation.x += f.spin.x * dt;
+      f.mesh.rotation.y += f.spin.y * dt;
+      f.mesh.rotation.z += f.spin.z * dt;
+      const k = Math.max(0, Math.min(1, (f.life - f.age) / 0.9));
+      f.mesh.material.opacity = k;
+      f.mesh.material.emissiveIntensity = 0.35 * k;
     }
-
-    // a detached petal drifts, spins and fades
-    if (p.detach) {
-      const d = p.detach;
-      const a = d.ang;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const kx = evx, ky = evy, kz = evz;
-      for (let i = 0; i < g.length; i += 3) {
-        const rx = g[i] - bx, ry = g[i + 1] - by, rz = g[i + 2] - bz;
-        const kdr = kx * rx + ky * ry + kz * rz;
-        const crx = ky * rz - kz * ry;
-        const cry = kz * rx - kx * rz;
-        const crz = kx * ry - ky * rx;
-        g[i] = bx + rx * ca + crx * sa + kx * kdr * (1 - ca) + d.ox;
-        g[i + 1] = by + ry * ca + cry * sa + ky * kdr * (1 - ca) + d.oy;
-        g[i + 2] = bz + rz * ca + crz * sa + kz * kdr * (1 - ca) + d.oz;
-      }
-    }
-  }
-
-  const LX = -0.34, LY = 0.72, LZ = 0.6; // fixed light, in view space
-
-  /* ---- draw one petal (or leaf) as a mesh of I LOVE YOU cells ------- */
-  function drawPetal(p, now) {
-    const elapsed = reduce ? 99 : now - t0 - p.growAt;
-    let alpha = 1;
-    let openEase = 1;
-    let reveal = 1;
-
-    if (p.detach) {
-      const d = p.detach;
-      alpha = Math.max(0, Math.min(1, 1 - Math.max(0, d.age - 1.05) / 1.05));
-      if (alpha <= 0.01) return;
-    } else {
-      if (elapsed <= 0) return;
-      const ge = Math.min(1, elapsed / OPEN_TIME);
-      openEase = 1 - Math.pow(1 - ge, 3);
-      reveal = Math.min(1, elapsed / REVEAL_TIME);
-    }
-
-    const tilt = p.tilt * (0.25 + 0.75 * openEase);
-    buildGrid(p, tilt);
-    const g = p._g;
-    const nu = p.nu, nv = p.nv;
-    const sx = p._sx, sy = p._sy;
-
-    for (let i = 0, n = sx.length; i < n; i++) {
-      const pr = project(g[i * 3], g[i * 3 + 1], g[i * 3 + 2]);
-      sx[i] = pr[0];
-      sy[i] = pr[1];
-      if (i === ((nv >> 1) * (nu + 1) + (nu >> 1))) {
-        p._depth = pr[2];
-        p._screen.x = pr[0];
-        p._screen.y = pr[1];
-      }
-    }
-
-    const pal = p.pal;
-    const lastIdx = pal.n - 1;
-    const hit = p.detachable ? [] : null;
-    const row = nu + 1;
-
-    // gentle per-petal flutter once the petal is open
-    const flutter = p.detach || reduce ? 0 : Math.sin(now * 1.1 + p.order * 1.7) * 0.006;
-
-    // clip the words to the petal outline, so edges stay smooth and clean
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(sx[0], sy[0]);
-    for (let iu = 1; iu <= nu; iu++) ctx.lineTo(sx[iu], sy[iu]);
-    for (let iv = 1; iv <= nv; iv++) ctx.lineTo(sx[iv * row + nu], sy[iv * row + nu]);
-    for (let iu = nu - 1; iu >= 0; iu--) ctx.lineTo(sx[nv * row + iu], sy[nv * row + iu]);
-    ctx.closePath();
-    ctx.clip();
-
-    for (let iu = 0; iu < nu; iu++) {
-      const uC = (iu + 0.5) / nu;
-      if (uC > reveal + 0.08) continue;
-      for (let iv = 0; iv < nv; iv++) {
-        const a = iv * row + iu;
-        const b = a + 1;
-        const c = a + row;
-        const d = c + 1;
-
-        // shading from the cell's surface normal and the fixed light
-        const dux = g[b * 3] - g[a * 3], duy = g[b * 3 + 1] - g[a * 3 + 1], duz = g[b * 3 + 2] - g[a * 3 + 2];
-        const dvx = g[c * 3] - g[a * 3], dvy = g[c * 3 + 1] - g[a * 3 + 1], dvz = g[c * 3 + 2] - g[a * 3 + 2];
-        let nx = duy * dvz - duz * dvy;
-        let ny = duz * dvx - dux * dvz;
-        let nz = dux * dvy - duy * dvx;
-        const nl = Math.hypot(nx, ny, nz) || 1;
-        nx /= nl; ny /= nl; nz /= nl;
-        const nr = rotateVec(nx, ny, nz);
-        const mwx = (g[a * 3] + g[b * 3]) * 0.5;
-        const mwy = (g[a * 3 + 1] + g[b * 3 + 1]) * 0.5;
-        const mwz = (g[a * 3 + 2] + g[b * 3 + 2]) * 0.5;
-        const mrx = mwx * cosY + mwz * sinY;
-        const mrz = -mwx * sinY + mwz * cosY;
-        const mry = mwy * cosP - mrz * sinP;
-        const mz2 = mwy * sinP + mrz * cosP;
-        // view vector: from cell to camera
-        const vx = -mrx, vy = camY - mry, vz = camZ - mz2;
-        let facing = nr[0] * vx + nr[1] * vy + nr[2] * vz;
-        if (facing < 0) { facing = -facing; nx = -nr[0]; ny = -nr[1]; nz = -nr[2]; }
-        else { nx = nr[0]; ny = nr[1]; nz = nr[2]; }
-        let light = nx * LX + ny * LY + nz * LZ;
-        light = light < 0 ? 0 : light;
-        const shade = 0.42 + 0.58 * light + flutter;
-
-        const ax = sx[a], ay = sy[a];
-        const bx2 = sx[b], by2 = sy[b];
-        const dx2 = sx[d], dy2 = sy[d];
-        const cx2 = sx[c], cy2 = sy[c];
-
-        // colour of the petal at this cell: deep wine at the base, bright at the edge
-        const colorT = Math.max(0.02, Math.min(1, 0.14 + 0.62 * uC + (p.tone - 0.45) * 0.5));
-        const tcol = colorT * (0.55 + 0.56 * shade);
-        const tinted = Math.max(0.08, Math.min(1, tcol * 1.04 + 0.06));
-        let idx = Math.round(tinted * lastIdx);
-        if (idx < 0) idx = 0;
-        if (idx > lastIdx) idx = lastIdx;
-        const sheet = getWordSheet(pal.css[idx]);
-
-        // a patch of the I LOVE YOU sheet, fitted to this cell
-        const dux2 = bx2 - ax, duy2 = by2 - ay; // along the petal length
-        const dvx2 = cx2 - ax, dvy2 = cy2 - ay; // across the petal width
-        if (Math.hypot(dux2, duy2) < 0.6 || Math.hypot(dvx2, dvy2) < 0.4) continue;
-
-        const swt = sheet.width / nv;
-        const sht = sheet.height / nu;
-        ctx.setTransform(DPR * dvx2, DPR * dvy2, DPR * dux2, DPR * duy2, DPR * ax, DPR * ay);
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(sheet, iv * swt, iu * sht, swt, sht, 0, 0, 1, 1);
-
-        if (hit) hit.push(ax, ay, bx2, by2, dx2, dy2, cx2, cy2);
-      }
-    }
-    ctx.restore();
-
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (hit) p._hit = hit;
-
-    // the lovely message on the petal
-    if (p.message && reveal > 0.8) {
-      const iuM = Math.max(1, Math.min(nu - 1, Math.round(nu * 0.68)));
-      const ivM = nv >> 1;
-      const k = ivM * row + iuM;
-      const mx = sx[k], my = sy[k];
-      const kL = ivM * row + Math.max(0, iuM - 1);
-      const kR = ivM * row + Math.min(nu, iuM + 1);
-      const kA = Math.max(0, ivM - 1) * row + iuM;
-      const kB = Math.min(nv, ivM + 1) * row + iuM;
-      const wpx = Math.hypot(sx[kB] - sx[kA], sy[kB] - sy[kA]);
-      if (wpx > 12) {
-        let ang = Math.atan2(sy[kR] - sy[kL], sx[kR] - sx[kL]);
-        if (ang > Math.PI / 2) ang -= Math.PI;
-        if (ang < -Math.PI / 2) ang += Math.PI;
-        let fontPx = Math.max(11, Math.min(26, wpx * 0.22));
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.rotate(ang);
-        ctx.font = `italic 600 ${fontPx}px Georgia, "Times New Roman", serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const tw = ctx.measureText(p.message).width;
-        const maxW = wpx * 1.25;
-        if (tw > maxW) {
-          fontPx *= maxW / tw;
-          ctx.font = `italic 600 ${fontPx}px Georgia, "Times New Roman", serif`;
-        }
-        ctx.lineWidth = Math.max(2.5, fontPx * 0.3);
-        ctx.lineJoin = "round";
-        ctx.globalAlpha = alpha * 0.92;
-        ctx.strokeStyle = "rgba(28, 2, 9, 0.92)";
-        ctx.strokeText(p.message, 0, 0.5);
-        ctx.globalAlpha = alpha * 0.98;
-        ctx.fillStyle = "#fff4f7";
-        ctx.fillText(p.message, 0, 0.5);
-        ctx.restore();
-      }
-    }
-
-    if (p.detachable && p._hit && p._hit.length === 0 && hit === null) p._hit = null;
-    ctx.globalAlpha = 1;
   }
 
   /* ================================================================== */
-  /*  Stem, core light, heart                                            */
+  /*  Layout / camera                                                    */
   /* ================================================================== */
-  function drawStem() {
-    const N = 18;
-    const pts = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const y = -2.5 + t * 2.44;
-      const x = 0.17 * Math.sin(t * 2.6 + 0.4) * (1 - 0.25 * t);
-      const z = 0.08 * Math.cos(t * 2.0);
-      pts.push(project(x, y, z));
-    }
-    const baseScale = f / camZ;
-
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i <= N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.strokeStyle = "#27351f";
-    ctx.lineWidth = 0.085 * baseScale;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0] - 2, pts[0][1]);
-    for (let i = 1; i <= N; i++) ctx.lineTo(pts[i][0] - 2, pts[i][1]);
-    ctx.strokeStyle = "rgba(120, 150, 92, 0.5)";
-    ctx.lineWidth = 0.028 * baseScale;
-    ctx.stroke();
+  function layout() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const narrow = camera.aspect < 0.78;
+    const dist = narrow ? 7.2 : 5.7;
+    camera.position.set(0, 0.86, dist);
+    camera.lookAt(0, 0.2, 0);
+    camera.updateProjectionMatrix();
   }
-
-  function drawCore(now) {
-    const pr = project(0, 0.32, 0);
-    const sc = f / pr[2];
-    const r = sc * (0.42 + Math.sin(now * 1.4) * 0.03);
-    const gr = ctx.createRadialGradient(pr[0], pr[1], 0, pr[0], pr[1], r);
-    gr.addColorStop(0, "rgba(255, 214, 226, 0.6)");
-    gr.addColorStop(0.45, "rgba(232, 120, 152, 0.28)");
-    gr.addColorStop(1, "rgba(232, 120, 152, 0)");
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    ctx.arc(pr[0], pr[1], r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawHeart(now) {
-    if (!finaleShown) return;
-    const pr = project(0, 0.25, 0);
-    const sc = f / pr[2];
-    const s = sc * 0.36 * (1 + Math.sin(now * 2.2) * 0.06);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const gr = ctx.createRadialGradient(pr[0], pr[1] - s * 0.2, s * 0.1, pr[0], pr[1], s * 1.5);
-    gr.addColorStop(0, "#ffe6ee");
-    gr.addColorStop(0.4, "#f29ab1");
-    gr.addColorStop(1, "#a12748");
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = gr;
-    ctx.beginPath();
-    const x = pr[0], y = pr[1];
-    ctx.moveTo(x, y + s * 0.62);
-    ctx.bezierCurveTo(x - s * 1.25, y - s * 0.1, x - s * 0.75, y - s * 0.95, x, y - s * 0.36);
-    ctx.bezierCurveTo(x + s * 0.75, y - s * 0.95, x + s * 1.25, y - s * 0.1, x, y + s * 0.62);
-    ctx.fill();
-  }
+  window.addEventListener("resize", layout);
+  layout();
 
   /* ================================================================== */
-  /*  Streams of I LOVE YOU that connect each petal                      */
+  /*  State                                                              */
   /* ================================================================== */
-  function spawnStream(p) {
-    const c = Math.cos(p.theta), s = Math.sin(p.theta);
-    const ct = Math.cos(p.tilt), st = Math.sin(p.tilt);
-    const b = baseOf(p);
-    const n = p.detachable ? 9 : 5;
-    for (let i = 0; i < n; i++) {
-      const u = 0.22 + (i / (n - 1)) * 0.74;
-      const side = (Math.random() - 0.5) * p.W * 0.7;
-      const tx = b[0] + st * c * u * p.L - s * side;
-      const ty = b[1] + ct * u * p.L;
-      const tz = b[2] + st * s * u * p.L + c * side;
-      streams.push({
-        x0: 0.05 + (Math.random() - 0.5) * 0.2,
-        y0: -0.6 + Math.random() * 0.2,
-        z0: 0.05,
-        x1: tx, y1: ty, z1: tz,
-        t: -i * 0.018 - Math.random() * 0.06,
-        dur: 0.34 + Math.random() * 0.1,
-        size: 9 + Math.random() * 5,
-        bend: (Math.random() - 0.5) * 0.5,
-        ci: 20 + ((Math.random() * 9) | 0),
-      });
-    }
-  }
-
-  function drawStreams(dt) {
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    for (let i = streams.length - 1; i >= 0; i--) {
-      const st = streams[i];
-      st.t += dt;
-      if (st.t < 0) continue;
-      const k = st.t / st.dur;
-      if (k >= 1) { streams.splice(i, 1); continue; }
-      const e = 1 - Math.pow(1 - k, 2);
-      const x = st.x0 + (st.x1 - st.x0) * e + Math.sin(Math.PI * k) * st.bend;
-      const y = st.y0 + (st.y1 - st.y0) * e + Math.sin(Math.PI * k) * 0.22;
-      const z = st.z0 + (st.z1 - st.z0) * e;
-      const pr = project(x, y, z);
-      const sc = f / pr[2];
-      const spr = getSprite(ROSE_PAL, st.ci);
-      const h = (st.size / 16) * (sc / (f / camZ)) * 16 * 0.8;
-      const w = h * (spr.w / spr.h);
-      ctx.globalAlpha = Math.sin(Math.PI * k) * 0.95;
-      ctx.drawImage(spr.canvas, pr[0] - w / 2, pr[1] - h / 2, w, h);
-    }
-    ctx.globalAlpha = 1;
-  }
+  let yaw = 0.6;
+  let pitch = 0.58;
+  let yawVel = 0;
+  let t0 = performance.now() / 1000;
+  let growStart = t0 + (reduce ? 0 : 0.75);
+  const GROW_TIME = 2.1;
+  let detached = 0;
+  let finaleShown = false;
+  let dragging = false;
+  let downX = 0, downY = 0, lastX = 0, lastY = 0, downAt = 0, moved = 0;
 
   /* ================================================================== */
-  /*  Floating words + detach sparkles (screen space)                    */
-  /* ================================================================== */
-  function newEmber(anywhere) {
-    return {
-      x: Math.random() * W,
-      y: anywhere ? Math.random() * H : H + 20 + Math.random() * 40,
-      vy: 14 + Math.random() * 26,
-      sway: 8 + Math.random() * 20,
-      ph: Math.random() * Math.PI * 2,
-      size: 5 + Math.random() * 6,
-      alpha: 0.1 + Math.random() * 0.25,
-      ci: 20 + ((Math.random() * 9) | 0),
-      life: anywhere ? 5 + Math.random() * 5 : 0,
-    };
-  }
-
-  function buildEmbers() {
-    embers = [];
-    if (reduce) return;
-    const n = W < 700 ? 10 : 18;
-    for (let i = 0; i < n; i++) embers.push(newEmber(true));
-  }
-
-  function drawEmbers(dt, now) {
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    for (let i = 0; i < embers.length; i++) {
-      const em = embers[i];
-      em.life += dt;
-      em.y -= em.vy * dt;
-      const x = em.x + Math.sin(em.life * 0.8 + em.ph) * em.sway;
-      let a = em.alpha;
-      if (em.life < 1.2) a *= em.life / 1.2;
-      if (em.y < 10) { embers[i] = newEmber(false); continue; }
-      const spr = getSprite(ROSE_PAL, em.ci);
-      const h = em.size * 1.5;
-      const w = h * (spr.w / spr.h);
-      ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(now * 1.3 + em.ph));
-      ctx.drawImage(spr.canvas, x - w / 2, em.y - h / 2, w, h);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  function spawnBurst(x, y) {
-    if (reduce) return;
-    const n = 12;
-    for (let i = 0; i < n; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const sp = 40 + Math.random() * 150;
-      bursts.push({
-        x, y,
-        vx: Math.cos(ang) * sp,
-        vy: Math.sin(ang) * sp - 40,
-        age: 0,
-        life: 1.3 + Math.random() * 0.9,
-        size: 9 + Math.random() * 8,
-        ci: 20 + ((Math.random() * 9) | 0),
-      });
-    }
-  }
-
-  function drawBursts(dt) {
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i];
-      b.age += dt;
-      if (b.age >= b.life) { bursts.splice(i, 1); continue; }
-      b.vy -= 34 * dt;
-      b.vx *= Math.pow(0.96, dt * 60);
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      const k = 1 - b.age / b.life;
-      const spr = getSprite(ROSE_PAL, b.ci);
-      const h = b.size * 1.5;
-      const w = h * (spr.w / spr.h);
-      ctx.globalAlpha = k * 0.95;
-      ctx.drawImage(spr.canvas, b.x - w / 2, b.y - h / 2, w, h);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  /* ================================================================== */
-  /*  Toast                                                              */
+  /*  Toast + sound (same as before)                                     */
   /* ================================================================== */
   let toastTimer = 0;
   function showToast(text) {
@@ -778,13 +395,7 @@
     toast.textContent = "";
   }
 
-  /* ================================================================== */
-  /*  Sound: soft pad + chimes, off by default (no autoplay)             */
-  /* ================================================================== */
-  let audio = null;
-  let master = null;
-  let soundOn = false;
-
+  let audio = null, master = null, soundOn = false;
   function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
@@ -812,7 +423,6 @@
     audio.resume();
     return true;
   }
-
   function chime(mult) {
     if (!soundOn || !audio) return;
     const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
@@ -835,7 +445,6 @@
       o.stop(t + 1.9);
     });
   }
-
   soundBtn.addEventListener("click", () => {
     if (!ensureAudio()) return;
     soundOn = !soundOn;
@@ -847,52 +456,50 @@
   });
 
   /* ================================================================== */
-  /*  Interaction: drag to turn, tap to unpeel a petal                   */
+  /*  Tap a petal: show its line, unpeel a word petal                    */
   /* ================================================================== */
-  let dragging = false;
-  let downX = 0, downY = 0, lastX = 0, lastY = 0, downAt = 0, moved = 0;
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
 
-  function pointInQuad(px, py, q, i) {
-    // q holds 4 points (x0,y0,...x3,y3); convex quad test
-    let sign = 0;
-    for (let k = 0; k < 4; k++) {
-      const ax = q[i + k * 2], ay = q[i + k * 2 + 1];
-      const bx = q[i + ((k + 1) % 4) * 2], by = q[i + ((k + 1) % 4) * 2 + 1];
-      const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-      if (Math.abs(cross) < 1e-6) continue;
-      const s = cross > 0 ? 1 : -1;
-      if (sign === 0) sign = s;
-      else if (s !== sign) return false;
+  function unpeelAtPoint(hitPoint) {
+    if (growT < 0.999) return;
+    // nearest anchor not used yet
+    let best = -1;
+    let bestK = -1;
+    let bestD = 1e9;
+    for (let k = 0; k < ANCHORS.length; k++) {
+      if (ANCHORS[k].used) continue;
+      const d = ANCHORS[k].pos.distanceToSquared(hitPoint);
+      // prefer close anchors, with a small step so taps move through the list
+      const score = d + (k === nextAnchor ? -0.12 : 0);
+      if (score < bestD) { bestD = score; best = k; }
     }
-    return true;
-  }
-
-  function hitPetal(px, py) {
-    const order = petals.filter((p) => p.detachable && !p.detach && !p.dead && p._hit);
-    order.sort((a, b) => a._depth - b._depth); // nearest first
-    for (const p of order) {
-      const q = p._hit;
-      for (let i = 0; i < q.length; i += 8) {
-        if (pointInQuad(px, py, q, i)) return p;
-      }
-    }
-    return null;
-  }
-
-  function detachPetal(p, now) {
-    const c = Math.cos(p.theta), s = Math.sin(p.theta);
-    p.detach = {
-      age: 0,
-      ox: 0, oy: 0, oz: 0,
-      vx: c * 0.72 + (Math.random() - 0.5) * 0.2,
-      vy: 0.86 + Math.random() * 0.25,
-      vz: s * 0.72 + (Math.random() - 0.5) * 0.2,
-      ang: 0,
-      spin: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.4),
-    };
-    spawnBurst(p._screen.x, p._screen.y);
-    showToast(p.messageLong || p.message || "I LOVE YOU");
+    if (best < 0) return;
+    const a = ANCHORS[best];
+    a.used = true;
+    nextAnchor = (best + 1) % ANCHORS.length;
+    detached++;
+    const msg = PETAL_MESSAGES[best % PETAL_MESSAGES.length];
+    showToast(msg[1]);
     chime(1);
+    spawnPetalFx(a, 0.55 + (best % 5) * 0.07);
+    if (detached >= PETAL_MESSAGES.length && !finaleShown) {
+      finaleShown = true;
+      finale.classList.remove("gone");
+      finale.setAttribute("aria-hidden", "false");
+    }
+  }
+  let nextAnchor = 0;
+
+  function pick(px, py) {
+    const r = canvas.getBoundingClientRect();
+    ndc.x = ((px - r.left) / r.width) * 2 - 1;
+    ndc.y = -((py - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObject(head, false);
+    if (!hits.length) return;
+    const local = flower.worldToLocal(hits[0].point.clone());
+    unpeelAtPoint(local);
   }
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -905,7 +512,6 @@
     canvas.classList.add("dragging");
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
-
   window.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     const dx = e.clientX - lastX;
@@ -914,22 +520,17 @@
     lastY = e.clientY;
     moved += Math.abs(dx) + Math.abs(dy);
     yaw += dx * 0.0085;
-    pitch = Math.max(-0.12, Math.min(0.85, pitch + dy * 0.005));
+    pitch = Math.max(-0.25, Math.min(1.45, pitch + dy * 0.0045));
     yawVel = dx * 0.0085 * 42;
   });
-
   function endDrag(e) {
     if (!dragging) return;
     dragging = false;
     canvas.classList.remove("dragging");
     const dt = performance.now() - downAt;
     if (moved < 9 && dt < 520) {
-      const now = performance.now() / 1000;
-      const p = hitPetal(e.clientX, e.clientY);
-      if (p) {
-        detachPetal(p, now);
-        yawVel = 0;
-      }
+      pick(e.clientX, e.clientY);
+      yawVel = 0;
     }
   }
   window.addEventListener("pointerup", endDrag);
@@ -939,132 +540,77 @@
     if (e.target && e.target.closest && e.target.closest("button")) return;
     if (e.key === "ArrowLeft") { yaw -= 0.18; yawVel = 0; }
     if (e.key === "ArrowRight") { yaw += 0.18; yawVel = 0; }
-    if (e.key === "ArrowUp") pitch = Math.max(-0.12, pitch - 0.08);
-    if (e.key === "ArrowDown") pitch = Math.min(0.85, pitch + 0.08);
+    if (e.key === "ArrowUp") pitch = Math.max(-0.25, pitch - 0.08);
+    if (e.key === "ArrowDown") pitch = Math.min(1.45, pitch + 0.08);
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      const open = petals
-        .filter((p) => p.detachable && !p.detach && !p.dead && p._hit)
-        .sort((a, b) => a._depth - b._depth);
-      if (open[0]) detachPetal(open[0], performance.now() / 1000);
+      const k = nextAnchor;
+      const a = ANCHORS[k];
+      if (a && !a.used) unpeelAtPoint(a.pos.clone());
     }
   });
 
-  regrowBtn.addEventListener("click", () => {
-    createRose();
+  function replant() {
+    for (const f of fx) {
+      flower.remove(f.mesh);
+      f.mesh.material.dispose();
+    }
+    fx.length = 0;
+    for (const a of ANCHORS) a.used = false;
+    detached = 0;
+    nextAnchor = 0;
+    finaleShown = false;
+    finale.classList.add("gone");
+    finale.setAttribute("aria-hidden", "true");
+    clearToast();
+    growStart = performance.now() / 1000 + (reduce ? 0 : 0.2);
     chime(1);
-  });
+  }
+  regrowBtn.addEventListener("click", replant);
 
   /* ================================================================== */
   /*  Main loop                                                          */
   /* ================================================================== */
+  let growT = 0;
   let lastT = 0;
-  let finaleAt = 0;
 
   function frame(nowMs) {
     const now = nowMs / 1000;
     const dt = Math.min(0.05, lastT ? now - lastT : 0.016);
     lastT = now;
-    const t = now - t0;
 
-    // turn the rose slowly when nobody touches it
-    if (!dragging && !reduce) yaw += dt * 0.11;
+    // growth: the words fill in along the spiral, petal by petal
+    if (reduce) {
+      growT = 1;
+    } else {
+      const k = Math.max(0, Math.min(1, (now - growStart) / GROW_TIME));
+      growT = k <= 0 ? 0 : Math.pow(k, 0.8);
+    }
+    // uv.x = -theta / arc: reveal from theta = TH_LO (outer petals) to TH_HI (heart)
+    const uMin = -TH_HI / PETAL_ARC - 0.05;
+    const uMax = -TH_LO / PETAL_ARC + 0.05;
+    growUniform.value = uMin + (uMax - uMin) * (1 - growT);
+
     if (!dragging) {
+      if (!reduce) yaw += dt * 0.11;
       yaw += yawVel * dt;
       yawVel *= Math.pow(0.94, dt * 60);
       if (Math.abs(yawVel) < 0.002) yawVel = 0;
     }
-    updateTrig();
+    pivot.rotation.y = yaw;
+    pivot.rotation.x = pitch;
 
-    // update detached petals
-    let alive = 0;
-    for (const p of petals) {
-      if (p.dead) continue;
-      if (p.detach) {
-        const d = p.detach;
-        d.age += dt;
-        d.ox += d.vx * dt;
-        d.oy += d.vy * dt;
-        d.oz += d.vz * dt;
-        d.vy -= 0.12 * dt;
-        d.vx *= Math.pow(0.985, dt * 60);
-        d.vz *= Math.pow(0.985, dt * 60);
-        d.ang += d.spin * dt;
-        if (d.age > 2.15) { p.dead = true; continue; }
-      } else {
-        alive++;
-      }
-      // spawn the stream that connects this petal exactly when it starts
-      if (!p.streamed && t >= p.growAt) {
-        p.streamed = true;
-        if (!reduce) spawnStream(p);
-      }
-    }
-
-    // all petals gone -> finale
-    if (alive === 0 && !finaleShown && !reduce) {
-      if (!finaleAt) finaleAt = now;
-      if (now - finaleAt > 0.45) {
-        finaleShown = true;
-        finale.classList.remove("gone");
-        finale.setAttribute("aria-hidden", "false");
-      }
-    } else if (alive > 0) {
-      finaleAt = 0;
-    }
-
-    // ---- paint ----
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-
-    drawStem();
-    drawCore(now);
-
-    // leaves: draw before the petals (they sit on the stem below the bloom)
-    for (const lf of leaves) drawPetal(lf, now);
-
-    // petals sorted far -> near, by the depth of each petal's middle
-    const sorted = petals.filter((p) => !p.dead);
-    for (const p of sorted) {
-      const c = Math.cos(p.theta), s = Math.sin(p.theta);
-      const ct = Math.cos(p.tilt), st = Math.sin(p.tilt);
-      const b = baseOf(p);
-      const mid = 0.55 * p.L;
-      p._depth = project(b[0] + st * c * mid, b[1] + ct * mid, b[2] + st * s * mid)[2];
-      if (p.detach) p._depth -= 0.6; // let unpeeled petals float in front
-    }
-    sorted.sort((a, b) => b._depth - a._depth);
-    for (const p of sorted) drawPetal(p, now);
-
-    drawHeart(now);
-    drawStreams(dt);
-    drawEmbers(dt, now);
-    drawBursts(dt);
-
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.globalAlpha = 1;
+    updateFx(dt);
+    renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
   /* ================================================================== */
   /*  Boot                                                               */
   /* ================================================================== */
-  resize();
-  updateTrig();
-  createRose();
-  swapTimer = setTimeout(() => {
+  setTimeout(() => {
     intro.classList.add("gone");
     intro.setAttribute("aria-hidden", "true");
-  }, reduce ? 0 : 2200);
-
-  let resizeTimer = 0;
-  window.addEventListener("resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      resize();
-      buildEmbers();
-    }, 200);
-  });
-
+  }, reduce ? 0 : 2400);
   requestAnimationFrame(frame);
 })();
